@@ -38,7 +38,10 @@ try:  # 瀏覽器定位元件；沒安裝也能執行，只是改用網路位置
 except ImportError:
     get_geolocation = None
 
-st.set_page_config(page_title="AIRSCOPE ／ 空品監測終端", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="AIRSCOPE ／ 空品監測終端", layout="wide", initial_sidebar_state="auto")
+
+# 手機偵測：用瀏覽器的 User-Agent 判斷，手機上地圖變矮、粒子變少，跑起來比較順
+MOBILE = viz.is_mobile()
 
 # 告訴 Chrome 這是中文網頁、不要自動翻譯（否則英文標籤會被翻成怪字，例如 SCAN 掃描 → 掃描描）
 with st.container(key="notranslate_js"):
@@ -172,6 +175,51 @@ section[data-testid="stSidebar"] h3 {{ font-family:{MONO}; font-size:.72rem; let
 .stElementContainer:has(iframe[title*="js_eval"]) {{ position:absolute; height:0 !important; overflow:hidden; margin:0; }}
 .st-key-notranslate_js {{ position:absolute; width:0; height:0; overflow:hidden; }}
 .foot {{ font-family:{MONO}; font-size:.68rem; letter-spacing:.2em; color:#3b404c; text-align:center; margin-top:40px; }}
+
+/* ---------- 手機版（螢幕寬度 ≤ 640px）：單欄、字小一點、按鈕好按 ---------- */
+@media (max-width: 640px) {{
+  .block-container {{ padding: 3.8rem .9rem 2rem !important; }}
+  .topbar {{ flex-direction:column; align-items:flex-start; gap:12px; margin-bottom:18px; }}
+  .brand {{ font-size:2.1rem; }}
+  .brand small {{ letter-spacing:.18em; font-size:.62rem; }}
+  .meta {{ text-align:left; line-height:1.6; font-size:.64rem; }}
+  .panel {{ padding:16px 14px; }}
+  .hero {{ grid-template-columns:1fr !important; gap:14px; justify-items:center; }}
+  .hero > div:last-child {{ width:100%; }}
+  .gauge {{ zoom:.78; }}
+  .site {{ font-size:2.2rem !important; }}
+  .site[style*="2rem"], .site[style*="1.8rem"] {{ font-size:1.45rem !important; line-height:1.3; }}  /* 掃描結果、定位詢問等長句標題 */
+  header[data-testid="stHeader"] {{ background:rgba(7,8,11,.82); backdrop-filter:blur(8px); }}
+  .lvl {{ font-size:.85rem; letter-spacing:.2em; }}
+  .advice {{ font-size:.95rem; }}
+  .bars {{ grid-template-columns:repeat(2,1fr); gap:12px 16px; margin-top:16px; }}
+  .bar .v {{ font-size:1.3rem; }}
+  .fc {{ padding-left:10px; }}
+  .fc .d {{ font-size:.6rem; letter-spacing:.08em; }}
+  .fc .v {{ font-size:2.5rem; }}
+  .kpi {{ grid-template-columns:1fr 1fr !important; gap:14px !important; }}
+  .kpi .v {{ font-size:2rem; }}
+  .stamp {{ font-size:2.2rem; padding:4px 16px; border-width:4px; }}
+  .verdict {{ grid-template-columns:1fr; gap:14px; justify-items:center; text-align:center; }}
+  .vs {{ grid-template-columns:1fr 44px 1fr; }}
+  .vs .site {{ font-size:1.7rem !important; }}
+  .vs .x {{ font-size:1.6rem; }}
+  .row {{ grid-template-columns:1fr 84px 1fr; gap:8px; }}
+  .row .lab {{ font-size:.6rem; letter-spacing:.08em; }}
+  .stTabs [data-baseweb="tab"] {{ padding:12px 12px !important; font-size:.72rem; letter-spacing:.08em; }}
+  .stButton > button, .stDownloadButton > button {{ min-height:48px; padding:.8rem 1rem; letter-spacing:.12em; width:100%; }}
+  [data-testid="stSegmentedControl"] button, [data-testid="stPills"] button {{ min-height:42px; }}
+  .modebar-container {{ display:none !important; }}
+  .score {{ font-size:1.8rem; }}
+  .cig {{ font-size:1.2rem; }}
+  .hint {{ letter-spacing:.06em; }}
+}}
+/* 觸控裝置沒有滑鼠移上去的效果：避免點一下卡片就「浮起來」 */
+@media (hover: none) {{
+  .panel:hover {{ transform:none; box-shadow:none; border-color:var(--line); }}
+  .stButton > button:hover {{ background:transparent; color:var(--acc); box-shadow:none; transform:none; }}
+  .stButton > button[kind="primary"]:hover {{ background:var(--acc); color:#07080b; }}
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -473,6 +521,9 @@ def fig_style(fig, h=380):
                       hoverlabel=dict(bgcolor="#0f1117", bordercolor=ACCENT, font_family="JetBrains Mono"))
     fig.update_xaxes(showgrid=False, linecolor="#1d212b", zeroline=False)
     fig.update_yaxes(gridcolor="#151820", zeroline=False)
+    if MOBILE:  # 手機：圖表矮一點、字小一點，手指滑動是捲動網頁而不是拖曳縮放圖表
+        fig.update_layout(height=min(h, 360), dragmode=False, font_size=10, title_font_size=12,
+                          margin=dict(l=4, r=4, t=46, b=4))
     return fig
 
 
@@ -713,7 +764,7 @@ with safe(t_cal, "日曆"):
     month_pos = [((pd.Timestamp(f"{yr}-{m:02d}-01") - first_monday).days // 7) for m in range(1, 13)]
     fig.update_xaxes(tickvals=month_pos, ticktext=[f"{m}月" for m in range(1, 13)], showgrid=False)
     fig.update_yaxes(tickvals=list(range(7)), ticktext=list("一二三四五六日"), autorange="reversed", showgrid=False)
-    st.plotly_chart(fig_style(fig, 270).update_layout(title=f"{site} · {yr} 每日空品日曆（滑鼠移上去看每一天）"),
+    st.plotly_chart(fig_style(fig, 270).update_layout(title=f"{site} · {yr} 每日空品日曆（" + ("點一下" if MOBILE else "滑鼠移上去") + "看每一天）"),
                     width="stretch")
     worst = y.nlargest(3)
     st.markdown('<div class="hint">最糟的三天：' + "、".join(f"{d:%m/%d}（AQI {v:.0f}）" for d, v in worst.items()) + "</div>",
