@@ -10,10 +10,12 @@ API 金鑰（免費，https://data.moenv.gov.tw 註冊申請）讀取順序：
   3. 專案資料夾的 api_key.txt（在網頁側欄貼上金鑰會自動建立）
 單獨執行  python fetcher.py  也能更新資料（可搭配 Windows 工作排程器每天執行）。
 """
+import http.client
 import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -74,7 +76,9 @@ def _get(dataset, api_key, **params):
     url = f"{BASE_URL}/{dataset}?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(url, headers={"User-Agent": "airscope-student-project"})
     last_err = None
-    for _ in range(3):  # 網路不穩時重試 3 次
+    for attempt in range(4):  # 網路不穩時最多試 4 次，每次多等一下
+        if attempt:
+            time.sleep(attempt)
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 data = json.loads(resp.read().decode("utf-8-sig"))
@@ -84,8 +88,10 @@ def _get(dataset, api_key, **params):
             if e.code in (401, 403):
                 raise FetchError("API 金鑰無效或未啟用，請確認金鑰是否正確") from e
             last_err = FetchError(f"環境部伺服器回應錯誤（HTTP {e.code}）")
-        except json.JSONDecodeError as e:
-            raise FetchError("環境部回傳的不是 JSON，可能是金鑰錯誤或服務維護中") from e
+        except json.JSONDecodeError:
+            last_err = FetchError("環境部回傳的不是 JSON，可能是金鑰錯誤或服務維護中")
+        except (UnicodeDecodeError, http.client.HTTPException):  # 從國外主機連線時，偶爾會收到損壞或不完整的內容
+            last_err = FetchError("環境部回傳的資料不完整")
         except (urllib.error.URLError, TimeoutError, OSError):
             last_err = FetchError("連不到環境部網站，請檢查網路")
     raise last_err
