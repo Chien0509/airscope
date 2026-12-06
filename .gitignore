@@ -1,0 +1,14 @@
+# 私人金鑰：絕對不要上傳
+api_key.txt
+.streamlit/secrets.toml
+# 自動下載的資料庫（每台電腦/伺服器自己抓）
+data/moenv_history.csv
+data/moenv_history.tmp
+data/moenv_state.json
+data/_upload_*
+__pycache__/
+*.pyc
+.venv/
+venv/
+# 手動下載的原始資料（程式不需要）
+data/aqx_p_488.csv
